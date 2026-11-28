@@ -150,7 +150,8 @@ private:
   rv::Multipliers multipliers_;  // defaults of every point cloud
   std::string voxelizer_backend_;
   int64_t voxelizer_threads_;
-  int64_t voxelizer_buckets_;
+  int64_t voxelizer_entries_;
+  int64_t voxelizer_max_probe_;
   std::string stream_topic_;
   std::string downsampled_topic_;
   size_t stream_depth_;

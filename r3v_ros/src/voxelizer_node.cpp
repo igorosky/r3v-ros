@@ -134,14 +134,18 @@ void VoxelizerNode::declareParameters() {
   multipliers_.target = declareU32(*this, "voxelizer.target_multiplier", 2);
   voxelizer_backend_ = declare_parameter<std::string>("voxelizer.backend", "multi_threaded");
   voxelizer_threads_ = declare_parameter<int64_t>("voxelizer.threads", 0);
-  voxelizer_buckets_ = declare_parameter<int64_t>("voxelizer.wgpu_bucket_count", 131072);
+  voxelizer_entries_ = declare_parameter<int64_t>("voxelizer.wgpu_entry_count", 262144);
+  voxelizer_max_probe_ = declare_parameter<int64_t>("voxelizer.wgpu_max_probe", 128);
   settings_.destroy_threshold = declareU32(*this, "voxelizer.destroy_threshold", 0);
   settings_.construct_threshold = declareU32(*this, "voxelizer.construct_threshold", 2);
   settings_.max_value = declareU32(*this, "voxelizer.max_value", 10);
   require(voxelizer_threads_ >= 0, "voxelizer.threads must not be negative");
   require(
-    voxelizer_buckets_ > 0 && voxelizer_buckets_ <= std::numeric_limits<uint32_t>::max(),
-    "voxelizer.wgpu_bucket_count must be positive and fit in 32 bits");
+    voxelizer_entries_ > 0 && voxelizer_entries_ <= std::numeric_limits<uint32_t>::max(),
+    "voxelizer.wgpu_entry_count must be positive and fit in 32 bits");
+  require(
+    voxelizer_max_probe_ > 0 && voxelizer_max_probe_ <= voxelizer_entries_,
+    "voxelizer.wgpu_max_probe must be positive and not above voxelizer.wgpu_entry_count");
   require(
     voxelizer_backend_ == "single_threaded" || voxelizer_backend_ == "multi_threaded" ||
     voxelizer_backend_ == "wgpu",
@@ -212,13 +216,13 @@ VoxelizerPtr VoxelizerNode::makeVoxelizer() const {
   } else {
     voxelizer = rv::create_wgpu_voxelizer(
       resolution, m.intensity, m.hit, m.target, destroy, construct, max_value, true,
-      static_cast<uint32_t>(voxelizer_buckets_));
+      static_cast<uint32_t>(voxelizer_entries_), static_cast<uint32_t>(voxelizer_max_probe_));
   }
   if (voxelizer == nullptr) {
     throw std::runtime_error(
             "creating the " + voxelizer_backend_ + " voxelizer failed" +
             (voxelizer_backend_ == "wgpu" ?
-            " (no GPU adapter able to run compute shaders, or wgpu_bucket_count too big)" : ""));
+            " (no GPU adapter able to run compute shaders, or wgpu_entry_count too big)" : ""));
   }
   VoxelizerPtr owned(voxelizer);
   if (downsampling_.enabled &&

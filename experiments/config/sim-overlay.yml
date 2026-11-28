@@ -1,0 +1,6 @@
+# Overlay for core's docker-compose-simulation-gazebo.yml used by scripts/record_sim.sh: Gazebo headless
+# on the world SIM_WORLD (default erc2026, the ERC 2026 Mars Yard).
+services:
+  simulation:
+    command: ["ros2", "launch", "scorpio_sim_bringup", "gazebo.launch.py", "headless:=true",
+              "world:=${SIM_WORLD:-erc2026}"]

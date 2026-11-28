@@ -1,0 +1,7 @@
+set,impl,median_ms,p95_ms
+gazebo-erc2026,st,7.64,9.243
+gazebo-erc2026,mt,2.648,3.457
+gazebo-erc2026,wgpu,3.508,4.133
+oxford-keble-03,st,57.18,64.24
+oxford-keble-03,mt,12.54,15.81
+oxford-keble-03,wgpu,12.33,17.87

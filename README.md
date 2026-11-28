@@ -169,6 +169,9 @@ Needs ROS 2 Humble or Jazzy and Rust from rustup (`colcon build
 --packages-select r3v_interfaces` builds the messages alone, without Rust). Details, linters, CI and
 coverage are in [docs/development.md](docs/development.md).
 
+`experiments/run.sh` runs the performance and quality measurements of the voxelizer, the renderer
+and both nodes in docker, see [experiments/README.md](experiments/README.md).
+
 ## Part of r3v
 
 | Repository | What it does |

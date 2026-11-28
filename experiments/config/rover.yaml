@@ -1,0 +1,121 @@
+# Copy of ScorpioOrganization/core docker_files/r3v/r3v.yaml (core a38b4d2, 2026-11-18): the
+# configuration the rover runs, used by the system runs (S1-S3) of experiments/run.sh.
+# run_experiments.py overrides single keys per run (frame size, marching cubes, stream
+# compression and rate, robot mesh paths); see its system_config().
+
+# r3v configuration for the rover (r3v container): r3v_voxelizer and r3v_renderer, both in the one
+# process r3v.launch.py starts. Bind-mounted read-only by docker-compose.yml, so edits take effect on
+# `docker compose restart r3v`. Every parameter is documented in r3v-ros/r3v_ros/config/r3v.yaml.
+#
+# Two views of the voxel map reach the web app:
+# - /r3v/voxels (full resolution, uncompressed, it stays in the process) -> r3v_renderer -> /r3v/image
+#   -> rover_visualization_stream_handler -> Janus mount rover_visualization: the shared, rover-rendered
+#   Rover Visualization widget.
+# - /r3v/voxels_downsampled (zstd, see downsampling below) -> rosbridge / scorpio_bridge -> the Rover
+#   Visualization Lite widget, which every browser renders itself (r3v-renderer compiled to
+#   WebAssembly). The voxelizer works it out only while someone follows it.
+# Both compressions are set by entrypoint.sh (r3v.launch.py arguments), not here.
+
+# Read by both nodes. Keep voxel_stream keys out of here unless written flat (voxel_stream.topic):
+# launch_ros merges the sections key by key at the top level only.
+/**:
+  ros__parameters:
+    # Point clouds accumulate in this frame. map -> odom is map_odom_offset's static transform.
+    fixed_frame: map
+
+/**/r3v_voxelizer:
+  ros__parameters:
+    # The LiDAR cloud waits for odom -> base_footprint from the EKF, which can lag the cloud a little.
+    tf_timeout: 0.2
+
+    voxelizer:
+      # GPU compute; the node's own default is multi_threaded (CPU).
+      backend: wgpu
+      resolution: 0.02
+      # Size of the GPU hashmap, 8x the node's default: 0.02 m voxels fill 131072 buckets (about 1700 m2
+      # of surface) within one 30 m scan. About 1.1 GB of GPU memory (shared RAM on the Jetson); its
+      # voxel buffer is exactly 1 GiB, so the adapter's maxStorageBufferRange has to reach 2^30. New
+      # voxels are dropped once it is full (Clear starts over).
+      wgpu_bucket_count: 1048576
+
+    # The coarser copy of the map for Rover Visualization Lite: one downsampled voxel per voxel_size^3
+    # voxels (0.08 m at resolution 0.02), present while at least threshold of them are. The widget's
+    # Advanced panel changes them for every viewer (/r3v_voxelizer/downsampling/set_*).
+    downsampling:
+      enabled: true
+      voxel_size: 4
+      threshold: 1
+
+    point_clouds:
+      # The web app's Rover Visualization widgets set the multipliers of the cloud named lidar
+      # (/r3v_voxelizer/point_clouds/lidar/set_*); renaming it means renaming it there too.
+      names: [lidar]
+      lidar:
+        # FAST-LIO's undistorted scan in lidar_link (livox_lidar container), with the rover's own body
+        # removed by robot_self_filter (pointcloud_filter container).
+        topic: /fast_lio/cloud_registered_body_filtered
+        qos: sensor_data
+        min_range: 0.3
+        max_range: 30.0
+
+/**/r3v_renderer:
+  ros__parameters:
+    # Renders the full resolution map only; the downsampled one is rendered by the browsers.
+    mode: full
+    rate: 15.0
+
+    robot_description:
+      # Published by robot_state_publisher in rover_jetson_startup (scorpio9.urdf.xacro). Its
+      # package://description meshes resolve from the description package built into the image.
+      topic: /robot_description
+
+    output:
+      # Streamed by rover_visualization_stream_handler (streaming, video_processing container) to
+      # Janus mount rover_visualization, port 20018.
+      topic: /r3v/image
+      # 1.5x the handler's initial 480x320 (video_stream_handler.launch.py, the largest size the web
+      # app's cameras manager offers): its Bilinear downscale on the VIC smooths the edges, the only
+      # anti-aliasing there is, as the renderer has none. Not 2x: the handler subscribes best effort,
+      # and a 960x640 bgra8 frame (2.4 MB) did not get through in testing, 720x480 (1.4 MB) did.
+      width: 720
+      height: 480
+      # What that handler's ROS_SOURCE expects (ros_source.source_encoding), so it needs no conversion.
+      encoding: bgra8
+      # Nothing is rendered while the stream handler is disabled.
+      lazy: true
+      # #6b7077, the web app's Gray (sRGB 107, 112, 119).
+      background_color: [0.4196, 0.4392, 0.4667]
+
+    camera:
+      # Chase camera: behind and above the rover, turning with it. The web app's Rover Visualization
+      # widget replaces it with /r3v_renderer/camera_pose as soon as it opens; its "Rover" view starts
+      # from this same pose. The widget also drives /r3v_renderer/hidden_links (manipulator),
+      # /r3v_renderer/voxels_visible and /r3v_voxelizer/clear_voxels, and in its Advanced panel the
+      # renderer's marching cubes, background and colormap and the voxelizer's settings (set_* /
+      # get_* topics) and the grids (/r3v_renderer/grids/set, kept in key_value_storage by the web
+      # app; the renderer starts without any), all bridged by scorpio_bridge.
+      # About 36 degrees down: the renderer lights from straight above only, so the steeper the view
+      # the more of what it shows is lit.
+      frame: base_footprint
+      position: [-4.5, 0.0, 4.5]
+      target: [1.0, 0.0, 0.5]
+      fov_deg: 60.0
+      near: 0.05
+      far: 200.0
+      # In distance mode the renderer colours voxels through turbo over 0..50 m
+      # (camera.color_depth_range), near black at the low end: +8 m puts the rover (about 7 m from the
+      # camera) in blue/cyan and 30 m out in orange.
+      color_offset: 8.0
+
+    voxels:
+      # The LiDAR sees the ground as a thin shell; drawn as voxel faces it is full of holes wherever the
+      # terrain climbs more than a voxel per voxel. Marching cubes closes them.
+      marching_cubes: false
+
+    colormap:
+      # By height until the web app switches it to distance (above). By height the neutral height (sea
+      # level of the colormap) is the rover's ground, so terrain above the rover turns green to brown
+      # and below it blue.
+      mode: height
+      height_relative: true
+      height_frame: base_footprint

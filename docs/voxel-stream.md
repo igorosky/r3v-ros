@@ -21,6 +21,10 @@ Every message carries:
 - the voxel `resolution`,
 - the fixed frame in `header.frame_id`. Renderers ignore a stream in a frame
   other than their `fixed_frame`.
+- in `header.stamp` the stamp of the newest point cloud in it: for a DELTA the
+  newest cloud whose blocks it carries, for a FULL message the newest cloud in
+  the map. A heartbeat, and a FULL message before any cloud, carries the time
+  it was sent.
 
 There are two kinds:
 

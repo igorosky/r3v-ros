@@ -1,0 +1,30 @@
+[package]
+name = "r3v-experiments"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Measurement tools of experiments/run.sh, built against the crate copies this
+# repository deploys (the r3v_ros submodules).
+
+[dependencies]
+cgmath = "0.18.0"
+pollster = "1.0.1"
+r3v-renderer = { path = "../../r3v_ros/r3v-renderer", features = ["multi-threaded"] }
+r3v-voxelizer = { path = "../../r3v_ros/r3v-voxelizer", default-features = false, features = [
+    "single_threaded",
+    "multi_threaded",
+    "wgpu",
+] }
+wgpu = "30.0.1"
+
+# benches/common/mod.rs of the voxelizer is compiled in as is (src/lib.rs) and
+# checks these features of the crate it is part of.
+[features]
+default = ["single_threaded", "multi_threaded", "wgpu"]
+single_threaded = []
+multi_threaded = []
+wgpu = []
+
+[profile.release]
+debug = "line-tables-only"

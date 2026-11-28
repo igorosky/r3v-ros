@@ -80,6 +80,9 @@ private:
     uint64_t sequence = 0;  // of the next message
     std::optional<uint64_t> last_full;  // sequence of the last FULL message
     Clock::time_point last_publish;
+    // Stamp of the newest point cloud in `pending`, the stamp of the next
+    // DELTA message.
+    std::optional<rclcpp::Time> pending_stamp;
   };
   // rv::get_all_points_compressed or rv::get_all_downsampled.
   using GetAllGroups = rv::VoxelGroups (*)(const void*);
@@ -130,10 +133,12 @@ private:
   void publishNext(Stream& stream, double resolution, GetAllGroups get_all);
   void publishFull(Stream& stream, double resolution, GetAllGroups get_all);
   void publishDelta(Stream& stream, double resolution);
-  // Publishes `bytes` from `data` as the next message of `stream` and
-  // returns the size of its (compressed) data.
+  // Publishes `bytes` from `data` as the next message of `stream`, stamped
+  // with `stamp` (now when none), and returns the size of its (compressed)
+  // data.
   size_t publishUpdate(
-    Stream& stream, uint8_t kind, const void* data, size_t bytes, double resolution);
+    Stream& stream, uint8_t kind, const void* data, size_t bytes, double resolution,
+    const std::optional<rclcpp::Time>& stamp);
   double downsampledResolution() const;
 
   // Parameters.
@@ -164,6 +169,8 @@ private:
   // date.
   bool downsampled_tracked_ = false;
   std::vector<rv::PointF> points_;
+  // Stamp of the newest point cloud in the map, the stamp of FULL messages.
+  std::optional<rclcpp::Time> last_cloud_stamp_;
   uint64_t session_;  // of both streams
   Stream full_{ "voxel map" };
   Stream downsampled_{ "downsampled voxel map" };

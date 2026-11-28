@@ -1,0 +1,7 @@
+data/
+results/
+tools/target/
+analysis/videos/
+analysis/out/cache/
+analysis/out/h264/
+__pycache__/

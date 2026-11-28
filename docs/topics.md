@@ -203,6 +203,13 @@ reliable QoS too) gets the current state.
 - Frames are stamped with the time their scene was sampled.
 - The renderer reads frames back one call late, so images lag one period
   (`1 / rate`).
+- At the debug log level (`--ros-args --log-level r3v_renderer:=debug`) the
+  renderer logs the time each frame took and, for every image, its stamp next
+  to the stamp of the newest voxel message it shows. The voxelizer
+  (`r3v_voxelizer:=debug`) logs every point cloud (points, `add_points` time,
+  blocks changed) and every stream message (sizes before and after
+  compression, compression time). Together they give the delay from a point
+  cloud to the image showing it.
 
 ## Enabling and disabling the renderer
 

@@ -1,0 +1,13 @@
+machine,robot,reps,robot_triangles,render_ms,p95_ms
+laptop,none,5,0,1.853,2.808
+laptop,scorpio8-convex,5,29928,2.419,3.329
+laptop,scorpio8-full,5,712006,6.662,7.608
+laptop,scorpio8-simple,5,26312,2.189,2.686
+laptop,scorpio9-collision,5,49090,2.434,2.893
+laptop,scorpio9-full,5,132697,2.769,3.528
+jetson,none,1,0,0.794,0.8432
+jetson,scorpio8-convex,1,29928,0.8268,0.8534
+jetson,scorpio8-full,1,712006,1.558,1.638
+jetson,scorpio8-simple,1,26312,0.8292,0.8719
+jetson,scorpio9-collision,1,49090,0.8505,0.8935
+jetson,scorpio9-full,1,132697,0.9377,0.9904

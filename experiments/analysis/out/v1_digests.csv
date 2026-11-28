@@ -1,0 +1,13 @@
+machine,set,config,wgpu,mt,equal
+jetson,gazebo-erc2026,r3v,d6a92781168e8261,240c00ef9e1eba19,False
+jetson,gazebo-erc2026,rover,cadf919f5afc0e82,59eb33b13929e0e7,False
+jetson,oxford-keble-03,r3v,38a570f83e017ac7,9d53feda720ac306,False
+jetson,oxford-keble-03,rover,b28f500c76ccdee3,2d924841b4a59361,False
+jetson,rover-20261121-235331,r3v,85ec533274171b31,85ec533274171b31,True
+jetson,rover-20261121-235331,rover,e0c7122d09695103,120eff09d25774db,False
+laptop,gazebo-erc2026,r3v,240c00ef9e1eba19,240c00ef9e1eba19,True
+laptop,gazebo-erc2026,rover,a8fb77da554db052,59eb33b13929e0e7,False
+laptop,oxford-keble-03,r3v,7ef5f3a56275a803,9d53feda720ac306,False
+laptop,oxford-keble-03,rover,3847f092e89eb67b,2d924841b4a59361,False
+laptop,rover-20261121-235331,r3v,85ec533274171b31,85ec533274171b31,True
+laptop,rover-20261121-235331,rover,5d1e2fbc6b6fd026,120eff09d25774db,False

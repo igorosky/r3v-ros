@@ -451,13 +451,27 @@ void VoxelizerNode::onCloud(size_t index, const sensor_msgs::msg::PointCloud2& c
   // Clouds share the voxelizer, each with its own multipliers. The voxel
   // group runs one callback at a time, so nothing runs in between.
   rv::set_multipliers(voxelizer_.get(), cloud_multipliers_[index]);
+  const auto start = Clock::now();
   const OwnedUpdate update(
     rv::add_points(voxelizer_.get(), sensor_pos, points_.data(), points_.size()));
+  const auto end = Clock::now();
   // Blocks carry their whole occupancy mask, so the last one wins.
   for (size_t i = 0; i < update->len; ++i) {
     const rv::PointI& block = update->data[i];
     full_.pending[VoxelKey{ block.x, block.y, block.z }] = block.i;
   }
+  // Clouds may come out of order, the newest one stamps what follows.
+  if (!last_cloud_stamp_ || stamp > *last_cloud_stamp_) {
+    last_cloud_stamp_ = stamp;
+  }
+  if (update->len > 0 && (!full_.pending_stamp || stamp > *full_.pending_stamp)) {
+    full_.pending_stamp = stamp;
+  }
+  RCLCPP_DEBUG(
+    get_logger(), "Point cloud '%s' stamped %" PRId64 " ns: %zu points, add_points %.3f ms, "
+    "%zu blocks changed", config.name.c_str(), stamp.nanoseconds(), points_.size(),
+    std::chrono::duration<double, std::milli>(end - start).count(),
+    static_cast<size_t>(update->len));
 }
 
 void VoxelizerNode::onTick() {
@@ -691,6 +705,9 @@ void VoxelizerNode::collectDownsampled() {
     const rv::PointI& block = update->data[i];
     downsampled_.pending[VoxelKey{ block.x, block.y, block.z }] = block.i;
   }
+  if (update->len > 0) {
+    downsampled_.pending_stamp = last_cloud_stamp_;
+  }
 }
 
 bool VoxelizerNode::hasSubscribers(const Stream& stream) const {
@@ -715,7 +732,7 @@ void VoxelizerNode::publishNext(Stream& stream, double resolution, GetAllGroups 
       std::chrono::duration<double>(heartbeat_period_)) {
       // Renderers that just subscribed learn the sequence to ask for a FULL
       // message from, and a restart of this node.
-      publishUpdate(stream, VoxelMapUpdate::DELTA, nullptr, 0, resolution);
+      publishUpdate(stream, VoxelMapUpdate::DELTA, nullptr, 0, resolution, std::nullopt);
     }
   } catch (const std::exception& e) {
     // Only compressing can fail; the blocks stay pending for the next tick.
@@ -729,7 +746,8 @@ void VoxelizerNode::publishFull(Stream& stream, double resolution, GetAllGroups 
   const OwnedVoxelGroups groups(get_all(voxelizer_.get()));
   const uint64_t sequence = stream.sequence;
   const size_t size = publishUpdate(
-    stream, VoxelMapUpdate::FULL, groups->data, groups->len * sizeof(WireGroup), resolution);
+    stream, VoxelMapUpdate::FULL, groups->data, groups->len * sizeof(WireGroup), resolution,
+    last_cloud_stamp_);
   // It holds every block changed so far.
   stream.last_full = sequence;
   stream.pending.clear();
@@ -746,15 +764,19 @@ void VoxelizerNode::publishDelta(Stream& stream, double resolution) {
     blocks.push_back({ key.x, key.y, key.z, mask });
   }
   publishUpdate(
-    stream, VoxelMapUpdate::DELTA, blocks.data(), blocks.size() * sizeof(WireBlock), resolution);
+    stream, VoxelMapUpdate::DELTA, blocks.data(), blocks.size() * sizeof(WireBlock), resolution,
+    stream.pending_stamp);
   stream.pending.clear();
 }
 
 size_t VoxelizerNode::publishUpdate(
-  Stream& stream, uint8_t kind, const void* data, size_t bytes, double resolution) {
+  Stream& stream, uint8_t kind, const void* data, size_t bytes, double resolution,
+  const std::optional<rclcpp::Time>& stamp) {
   auto msg = std::make_unique<VoxelMapUpdate>();
+  const auto start = Clock::now();
   msg->data = encodePayload(data, bytes, stream.compression, stream.compression_level);
-  msg->header.stamp = now();
+  const auto end = Clock::now();
+  msg->header.stamp = stamp.value_or(now());
   msg->header.frame_id = fixed_frame_;
   msg->session = session_;
   msg->sequence = stream.sequence++;
@@ -762,8 +784,17 @@ size_t VoxelizerNode::publishUpdate(
   msg->compression = stream.compression;
   msg->resolution = resolution;
   const size_t size = msg->data.size();
+  RCLCPP_DEBUG(
+    get_logger(), "Publishing %s message %" PRIu64 " of the %s stamped %" PRId64 " ns: %zu "
+    "bytes, %zu encoded in %.3f ms", kind == VoxelMapUpdate::FULL ? "FULL" : "DELTA",
+    msg->sequence, stream.what, rclcpp::Time(msg->header.stamp).nanoseconds(), bytes, size,
+    std::chrono::duration<double, std::milli>(end - start).count());
   stream.pub->publish(std::move(msg));
   stream.last_publish = Clock::now();
+  if (stamp) {
+    // What was pending is in this message now.
+    stream.pending_stamp.reset();
+  }
   return size;
 }
 

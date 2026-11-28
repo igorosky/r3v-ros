@@ -657,8 +657,11 @@ void RendererNode::onVoxelUpdate(View& view, const VoxelMapUpdate& msg) {
     view.pending.full = std::move(groups);
     view.pending.resolution = msg.resolution;
     view.pending.blocks.clear();
-  } else {
+    view.pending.stamp = rclcpp::Time(msg.header.stamp);
+  } else if (!blocks.empty()) {
+    // Heartbeats carry no voxels, and the time they were sent.
     view.pending.blocks.insert(view.pending.blocks.end(), blocks.begin(), blocks.end());
+    view.pending.stamp = rclcpp::Time(msg.header.stamp);
   }
 }
 
@@ -784,6 +787,9 @@ void RendererNode::flushVoxels(View& view) {
     if (view.voxels_visible) {
       tesselate(view, pending.blocks);
     }
+  }
+  if (pending.stamp) {
+    view.voxels_stamp = pending.stamp;
   }
 }
 
@@ -1109,8 +1115,13 @@ void RendererNode::onRender() {
       // at the previous call (none after configure).
       if (view.rendered_stamp) {
         publish(view, *view.rendered_stamp);
+        RCLCPP_DEBUG(
+          get_logger(), "Published the %s image stamped %" PRId64 " ns, voxels stamped %" PRId64
+          " ns", view.name, view.rendered_stamp->nanoseconds(),
+          view.rendered_voxels_stamp ? view.rendered_voxels_stamp->nanoseconds() : int64_t{ -1 });
       }
       view.rendered_stamp = now;
+      view.rendered_voxels_stamp = view.voxels_stamp;
     }
     RCLCPP_DEBUG(
       get_logger(), "Frame: voxels %.1f ms, robot %.1f ms, render and publish %.1f ms",

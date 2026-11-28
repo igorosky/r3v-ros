@@ -1,0 +1,9 @@
+run,reps,frames,median_ms,p95_ms,rss_hwm_mib,tree_mib,built_end
+gazebo-erc2026-gt-res0.1-octomap-full,full,1109,nan,nan,106.8,39.73,74112
+gazebo-erc2026-res0.05-octomap,3,50,280.6,593.8,133.6,48.38,2.013e+04
+gazebo-erc2026-res0.1-octomap,3,50,84.66,197.7,42.99,12.94,8831
+gazebo-erc2026-res0.2-octomap,3,50,21.22,50.25,14.29,2.958,3980
+oxford-keble-03-res0.05-octomap,3,50,4295,5472,2782,1496,5.031e+05
+oxford-keble-03-res0.1-octomap,3,50,1181,2044,417,193,1.97e+05
+oxford-keble-03-res0.1-octomap-full,full,768,nan,nan,1266,686.2,1217074
+oxford-keble-03-res0.2-octomap,3,50,298.6,382.7,76.2,23.27,6.235e+04

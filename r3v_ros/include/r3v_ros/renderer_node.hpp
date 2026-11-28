@@ -77,6 +77,8 @@ private:
     std::optional<std::vector<WireGroup>> full;  // replaces the map, before `blocks`
     double resolution = 0.0;  // of `full`
     std::vector<WireBlock> blocks;
+    // Stamp of the newest message in it with voxels.
+    std::optional<rclcpp::Time> stamp;
   };
   // One voxel stream rendered to one image topic.
   struct View {
@@ -101,6 +103,11 @@ private:
     double resolution = 0.0;  // voxel size the tesselator is configured with
     std::vector<uint8_t> frame;
     std::optional<rclcpp::Time> rendered_stamp;  // stamp of the frame the renderer holds
+    // Stamps of the newest voxel message applied, and of the one the frame
+    // the renderer holds shows (the voxelizer stamps them with their newest
+    // point cloud).
+    std::optional<rclcpp::Time> voxels_stamp;
+    std::optional<rclcpp::Time> rendered_voxels_stamp;
     image_transport::Publisher image_pub;
 
     // Under stream_mutex_.

@@ -147,6 +147,12 @@ void VoxelizerNode::declareParameters() {
   multipliers_.target = declareU32(*this, "voxelizer.target_multiplier", 2);
   voxelizer_backend_ = declare_parameter<std::string>("voxelizer.backend", "multi_threaded");
   voxelizer_threads_ = declare_parameter<int64_t>("voxelizer.threads", 0);
+  // Renamed parameters: an override of an undeclared name would be dropped without a word.
+  require(
+    get_node_parameters_interface()->get_parameter_overrides().count(
+      "voxelizer.wgpu_bucket_count") == 0,
+    "voxelizer.wgpu_bucket_count was replaced by voxelizer.wgpu_entry_count, "
+    "2 entries per old bucket (131072 buckets = 262144 entries)");
   voxelizer_entries_ = declare_parameter<int64_t>("voxelizer.wgpu_entry_count", 262144);
   voxelizer_max_probe_ = declare_parameter<int64_t>("voxelizer.wgpu_max_probe", 128);
   settings_.destroy_threshold = declareU32(*this, "voxelizer.destroy_threshold", 0);

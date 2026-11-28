@@ -30,7 +30,8 @@ Implementation:
   --impl NAME          st, mt or wgpu
   --threads N          threads of mt [all CPUs]
   --entries N          hashmap entries of wgpu [262144]
-  --max-probe N        entries of wgpu tried per page before it is dropped [128]
+  --max-probe N        entries of wgpu tried per page before it is dropped [128,
+                       or --entries when smaller]
 Parameters (defaults of r3v_ros/config/r3v.yaml):
   --resolution M       [0.1]
   --intensity-mult X   [1.0]
@@ -402,8 +403,8 @@ fn main() {
     let input = args.opt("input").unwrap_or_else(|| fail("--input is required"));
     let threads: usize = args.get("threads", bench::cpus());
     let entries: u32 = args.get("entries", bench::DEFAULT_ENTRIES);
-    let max_probe: u32 = args.get("max-probe", bench::DEFAULT_MAX_PROBE);
-    bench::check_hashmap_options(entries, max_probe);
+    let max_probe = args.opt("max-probe").map(|_| args.get("max-probe", 0));
+    let max_probe = bench::hashmap_max_probe(entries, max_probe);
     let resolution: f32 = args.get("resolution", 0.1);
     let params = VoxelizerParams {
         resolution,

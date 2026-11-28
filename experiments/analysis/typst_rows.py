@@ -117,10 +117,10 @@ def v4_rover():
             continue
         mib = float(r['gpu_bytes']) / 2**20 if r['gpu_bytes'] not in ('', 'nan') else float('nan')
         if r['status'].strip() != 'ok':
-            out.append(f"[łazik], [{num(r['res'], 2)}~m], [{r['buckets']}], [{num(mib, 4)}~MiB], "
+            out.append(f"[łazik], [{num(r['res'], 2)}~m], [{r['entries']}], [{num(mib, 4)}~MiB], "
                        f"[-], [nie dało się utworzyć],")
             continue
-        out.append(f"[łazik], [{num(r['res'], 2)}~m], [{r['buckets']}], [{num(mib, 4)}~MiB], "
+        out.append(f"[łazik], [{num(r['res'], 2)}~m], [{r['entries']}], [{num(mib, 4)}~MiB], "
                    f"[{pct(r['max_load'], 2)}], [{pct(r['missing_frac_end'], 2)}],")
     return out
 

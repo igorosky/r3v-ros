@@ -36,10 +36,10 @@ STAGES = ['prepare', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7',
           'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'S1', 'S2', 'S3']
 
 # Defaults of r3v_ros/config/r3v.yaml and of the rover (core docker_files/r3v/r3v.yaml)
-DEFAULT_BUCKETS = 1 << 17
-ROVER = {'resolution': 0.02, 'buckets': 1 << 20, 'min_range': 0.3}
+DEFAULT_ENTRIES = 1 << 18
+ROVER = {'resolution': 0.02, 'entries': 1 << 21, 'min_range': 0.3}
 # GPU hashmap per resolution: the default at 0.1 m, the rover's at 0.02 m
-BUCKETS = {0.02: 1 << 20, 0.05: 1 << 19, 0.1: 1 << 17, 0.2: 1 << 15}
+ENTRIES = {0.02: 1 << 21, 0.05: 1 << 20, 0.1: 1 << 18, 0.2: 1 << 16}
 
 OXFORD_URL = ('https://huggingface.co/datasets/ori-drs/oxford_spires_dataset/resolve/main/'
               'sequences/2024-03-12-keble-college-03/')
@@ -268,11 +268,11 @@ def synthetic(ctx, items):
     return [] if ctx.args.no_synthetic else items
 
 
-def impl_args(impl, threads=None, buckets=None):
+def impl_args(impl, threads=None, entries=None):
     if impl == 'mt':
         return ['--threads', str(threads)] if threads else []
     if impl == 'wgpu':
-        return ['--buckets', str(buckets or DEFAULT_BUCKETS)]
+        return ['--entries', str(entries or DEFAULT_ENTRIES)]
     return []
 
 
@@ -282,10 +282,10 @@ def thread_counts(ctx):
 
 
 def real_configs():
-    """(label, resolution, buckets, min range) of frame file runs: r3v.yaml
+    """(label, resolution, entries, min range) of frame file runs: r3v.yaml
     and the rover."""
-    return [('r3v', 0.1, DEFAULT_BUCKETS, 0.0),
-            ('rover', ROVER['resolution'], ROVER['buckets'], ROVER['min_range'])]
+    return [('r3v', 0.1, DEFAULT_ENTRIES, 0.0),
+            ('rover', ROVER['resolution'], ROVER['entries'], ROVER['min_range'])]
 
 
 def v1(ctx):
@@ -301,13 +301,13 @@ def v1(ctx):
                         vox(ctx, name, rep, name, impl, scenario,
                             ['--points', n, '--range', r, *frames, *impl_args(impl)])
         for set_name, s in perf_sets(ctx).items():
-            for label, res, buckets, min_range in real_configs():
+            for label, res, entries, min_range in real_configs():
                 # st at 0.02 m takes seconds a frame, and the node has no st
                 for impl in ['st', 'mt', 'wgpu'] if label == 'r3v' else ['mt', 'wgpu']:
                     name = f'{set_name}-{label}-{impl}'
                     vox(ctx, name, rep, name, impl, s['path'],
                         ['--resolution', res, '--min-range', min_range,
-                         '--max-frames', ctx.max_frames, *impl_args(impl, buckets=buckets)])
+                         '--max-frames', ctx.max_frames, *impl_args(impl, entries=entries)])
 
 
 def v2(ctx):
@@ -350,18 +350,18 @@ def v3(ctx):
 
 def v4(ctx):
     """Dropped voxels of the wgpu hashmap over whole recordings (once)."""
-    sizes = {0.1: [1 << 13, 1 << 15, 1 << 17, 1 << 19],
-             0.02: [1 << 17, 1 << 18, 1 << 19, 1 << 20, 1 << 21]}
+    sizes = {0.1: [1 << 14, 1 << 16, 1 << 18, 1 << 20],
+             0.02: [1 << 18, 1 << 19, 1 << 20, 1 << 21, 1 << 22]}
     if ctx.quick:
-        sizes = {0.1: [1 << 13, 1 << 17]}
+        sizes = {0.1: [1 << 14, 1 << 18]}
     max_frames = ctx.max_frames if ctx.quick else ctx.args.v4_frames
     for set_name, s in perf_sets(ctx).items():
-        for res, bucket_list in sizes.items():
-            for buckets in bucket_list:
-                name = f'{set_name}-res{res}-b{buckets}'
+        for res, entry_list in sizes.items():
+            for entries in entry_list:
+                name = f'{set_name}-res{res}-e{entries}'
                 out = ctx.dir()
                 vox(ctx, name, 1, name, 'wgpu', s['path'],
-                    ['--resolution', res, '--buckets', buckets, '--max-frames', max_frames,
+                    ['--resolution', res, '--entries', entries, '--max-frames', max_frames,
                      '--checkpoint', 25 if ctx.quick else 50,
                      '--checkpoint-csv', os.path.join(out, f'{name}-checkpoints.csv')],
                     timeout=4 * 3600)
@@ -376,7 +376,7 @@ def v5(ctx):
                     name = f'{set_name}-res{res}-{impl}'
                     vox(ctx, name, rep, name, impl, s['path'],
                         ['--resolution', res, '--max-frames', ctx.max_frames,
-                         *impl_args(impl, buckets=BUCKETS[res])])
+                         *impl_args(impl, entries=ENTRIES[res])])
     # Maps of whole recordings for the quality analysis
     maps = ctx.dir('maps')
     for set_name, s in quality_sets(ctx).items():

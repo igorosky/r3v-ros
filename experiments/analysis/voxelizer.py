@@ -200,6 +200,14 @@ def v3():
     return rows
 
 
+def v4_run(name):
+    """(set, resolution, hashmap entries) of a V4 run name. Runs from before
+    the hashmap was sized in entries end in -b<buckets>, 2 entries each."""
+    m = re.match(r'^(.+)-res([\d.]+)-([be])(\d+)$', name)
+    size = int(m.group(4))
+    return m.group(1), float(m.group(2)), 2 * size if m.group(3) == 'b' else size
+
+
 def v4(plt):
     """Lost voxels of the GPU hashmap: checkpoints every 50 frames, compared with mt."""
     rows = []
@@ -209,7 +217,7 @@ def v4(plt):
             continue
         for path in sorted(__import__('glob').glob(os.path.join(d, 'V4', '*-checkpoints.csv'))):
             name = os.path.basename(path)[:-len('-checkpoints.csv')]
-            m = re.match(r'^(.+)-res([\d.]+)-b(\d+)$', name)
+            key = v4_run(name)
             c = read_csv(path)
             if not c or not len(c.get('frame', [])):
                 continue
@@ -217,19 +225,18 @@ def v4(plt):
             last = -1
             missing = c['missing'][last]
             ref = c['ref_built'][last]
-            rows.append([m.group(1), float(m.group(2)), int(m.group(3)), int(c['frame'][last]),
+            rows.append([*key, int(c['frame'][last]),
                          int(ref), int(missing), int(c['extra'][last]),
                          missing / ref if ref else np.nan, float(np.max(c['load'])),
                          float(np.max(c['missing'] / np.maximum(c['ref_built'], 1))),
                          summ.get('gpu_bytes', np.nan), summ.get('status', '')])
-            curves[(m.group(1), float(m.group(2)), int(m.group(3)))] = c
+            curves[key] = c
         for name, ss in runs(d, 'V4').items():
             if not os.path.exists(os.path.join(d, 'V4', f'{name}-checkpoints.csv')):
-                m = re.match(r'^(.+)-res([\d.]+)-b(\d+)$', name)
-                rows.append([m.group(1), float(m.group(2)), int(m.group(3)), 0, 0, 0, 0,
+                rows.append([*v4_run(name), 0, 0, 0, 0,
                              np.nan, np.nan, np.nan, ss[0].get('gpu_bytes', np.nan),
                              ss[0].get('status', '') + ' ' + str(ss[0].get('error', ''))[:80]])
-    write_table('v4', ['set', 'res', 'buckets', 'last_frame', 'ref_built', 'missing', 'extra',
+    write_table('v4', ['set', 'res', 'entries', 'last_frame', 'ref_built', 'missing', 'extra',
                        'missing_frac_end', 'max_load', 'max_missing_frac', 'gpu_bytes',
                        'status'], rows)
 
@@ -242,14 +249,14 @@ def v4(plt):
         for i, k in enumerate(keys):
             c = curves[k]
             frac = c['missing'] / np.maximum(c['ref_built'], 1) * 100
-            ax.plot(c['frame'], frac, color=COLORS[i], label=f'{k[2] // 1024}k kubełków')
+            ax.plot(c['frame'], frac, color=COLORS[i], label=f'{k[2] // 1024}k wpisów')
         ax.set_title(f'{SETS.get(s, s)}, 0,02 m')
         ax.set_xlabel('klatka')
     axes[0][0].set_ylabel('zgubione woksele [%]')
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc='lower center', ncol=5, bbox_to_anchor=(0.5, -0.1))
     fig.tight_layout(rect=(0, 0.07, 1, 1))
-    save(fig, 'v4_kubelki')
+    save(fig, 'v4_wpisy')
     return rows
 
 

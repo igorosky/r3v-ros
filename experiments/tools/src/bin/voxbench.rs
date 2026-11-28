@@ -29,7 +29,8 @@ that disappears) or a frame file (.r3vf) written by convert.py.
 Implementation:
   --impl NAME          st, mt or wgpu
   --threads N          threads of mt [all CPUs]
-  --buckets N          hashmap buckets of wgpu [131072]
+  --entries N          hashmap entries of wgpu [262144]
+  --max-probe N        entries of wgpu tried per page before it is dropped [128]
 Parameters (defaults of r3v_ros/config/r3v.yaml):
   --resolution M       [0.1]
   --intensity-mult X   [1.0]
@@ -66,7 +67,8 @@ Output:
 const OPTIONS: &[&str] = &[
     "impl",
     "threads",
-    "buckets",
+    "entries",
+    "max-probe",
     "input",
     "resolution",
     "intensity-mult",
@@ -255,13 +257,14 @@ fn run(
     name: &str,
     params: &VoxelizerParams,
     threads: usize,
-    buckets: u32,
+    entries: u32,
+    max_probe: u32,
     source: Source,
     warmup: usize,
     is_vanish: bool,
     resolution: f32,
 ) -> Result<Run, String> {
-    let imps = bench::implementations(Some(&[name.to_owned()]), &[threads], buckets);
+    let imps = bench::implementations(Some(&[name.to_owned()]), &[threads], entries, max_probe);
     let imp = imps.first().ok_or("implementation not built")?;
     let start = Instant::now();
     let mut voxelizer = (imp.create)(params.clone()).ok_or("creating the voxelizer failed")?;
@@ -269,7 +272,12 @@ fn run(
 
     let checkpoint: usize = args.get("checkpoint", 0);
     let mut reference: Option<Box<dyn Voxelizer>> = if checkpoint > 0 && name != "mt" {
-        let refs = bench::implementations(Some(&["mt".to_owned()]), &[bench::cpus()], buckets);
+        let refs = bench::implementations(
+            Some(&["mt".to_owned()]),
+            &[bench::cpus()],
+            entries,
+            max_probe,
+        );
         Some((refs[0].create)(params.clone()).ok_or("creating the mt reference failed")?)
     } else {
         None
@@ -304,7 +312,7 @@ fn run(
         };
         let (nonzero, pages) = nonzero_pages(&voxelizer.get_all_points());
         let load = if name == "wgpu" {
-            format!("{:.6}", pages as f64 / (2.0 * buckets as f64))
+            format!("{:.6}", pages as f64 / entries as f64)
         } else {
             String::new()
         };
@@ -393,7 +401,9 @@ fn main() {
     }
     let input = args.opt("input").unwrap_or_else(|| fail("--input is required"));
     let threads: usize = args.get("threads", bench::cpus());
-    let buckets: u32 = args.get("buckets", bench::DEFAULT_BUCKETS);
+    let entries: u32 = args.get("entries", bench::DEFAULT_ENTRIES);
+    let max_probe: u32 = args.get("max-probe", bench::DEFAULT_MAX_PROBE);
+    bench::check_hashmap_options(entries, max_probe);
     let resolution: f32 = args.get("resolution", 0.1);
     let params = VoxelizerParams {
         resolution,
@@ -476,7 +486,8 @@ fn main() {
         .str("tag", args.opt("tag").unwrap_or_default())
         .str("impl", name)
         .int("threads", if name == "mt" { threads } else { 1 })
-        .int("buckets", if name == "wgpu" { buckets } else { 0 })
+        .int("entries", if name == "wgpu" { entries } else { 0 })
+        .int("max_probe", if name == "wgpu" { max_probe } else { 0 })
         .str("input", input)
         .int("points", points)
         .int("range", range)
@@ -497,14 +508,14 @@ fn main() {
         .int("cpus", bench::cpus());
     if name == "wgpu" {
         summary
-            .int("gpu_bytes", WgpuAccelerated::memory_size(buckets))
+            .int("gpu_bytes", WgpuAccelerated::memory_size(entries))
             .str("adapter", &r3v_experiments::adapter());
     }
     let rss_start = proc_status_kb("VmRSS").unwrap_or(0);
 
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
         run(
-            &args, name, &params, threads, buckets, source, warmup, is_vanish, resolution,
+            &args, name, &params, threads, entries, max_probe, source, warmup, is_vanish, resolution,
         )
     }));
     let code = match result {

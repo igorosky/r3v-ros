@@ -32,11 +32,12 @@
       # GPU compute; the node's own default is multi_threaded (CPU).
       backend: wgpu
       resolution: 0.02
-      # Size of the GPU hashmap, 8x the node's default: 0.02 m voxels fill 131072 buckets (about 1700 m2
-      # of surface) within one 30 m scan. About 1.1 GB of GPU memory (shared RAM on the Jetson); its
-      # voxel buffer is exactly 1 GiB, so the adapter's maxStorageBufferRange has to reach 2^30. New
-      # voxels are dropped once it is full (Clear starts over).
-      wgpu_bucket_count: 1048576
+      # Size of the GPU hashmap, 8x the node's default: 0.02 m voxels fill 262144 entries (about
+      # 1700 m2 of surface) within one 30 m scan. About 1.1 GB of GPU memory (shared RAM on the
+      # Jetson); its voxel buffer is exactly 1 GiB, so the adapter's maxStorageBufferRange has to
+      # reach 2^30. New voxels are dropped once it is full (Clear starts over).
+      wgpu_entry_count: 2097152
+      wgpu_max_probe: 128
 
     # The coarser copy of the map for Rover Visualization Lite: one downsampled voxel per voxel_size^3
     # voxels (0.08 m at resolution 0.02), present while at least threshold of them are. The widget's

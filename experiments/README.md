@@ -109,7 +109,7 @@ cloud set `point_cloud_res: REDUCED` in core's `zed_common.yaml` first (full clo
 Performance runs repeat `--reps` times (5), each as its own process, repetitions outermost.
 Runs on frame files take the first `--max-frames` (300) frames; dumps and V4 take whole
 recordings. A run that fails (e.g. a wgpu hashmap the GPU cannot hold) is logged and the rest
-goes on. Expected failures: V4 at 0.02 m with 2^21 buckets needs a 2.3 GB buffer, more than
+goes on. Expected failures: V4 at 0.02 m with 2^22 entries needs a 2.3 GB buffer, more than
 GPUs with a 2 GiB buffer limit (the laptop's Intel iGPU) allow.
 
 `--resume DIR` adds to an earlier results directory (a run cut short, a stage run again): every

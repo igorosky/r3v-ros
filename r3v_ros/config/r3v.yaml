@@ -48,6 +48,20 @@
       # The downsampled map again, throttled (throttle below), compressed as
       # the downsampled stream.
       throttled_topic: /r3v/voxels_downsampled_throttled
+      # The recording stream: the whole voxel map at voxelizer.resolution
+      # (the same blocks and FULL groups as voxel_stream.topic), always zstd,
+      # with its own sequence, for the rover's recorder. Only published while
+      # it has subscribers, the first one gets the whole map. An empty topic
+      # turns the stream off. Must differ from the other stream topics.
+      recording_topic: /r3v/voxels_recording
+      # zstd level of the recording stream (compression of the other streams
+      # does not apply to it), same range as compression_level.
+      recording_compression_level: 3
+      # Messages with blocks per second at most on the recording stream: the
+      # blocks changed meanwhile go out together, a block changed several
+      # times goes once with its last mask. FULL messages and heartbeats are
+      # not held back. Positive, fixed at start (no runtime topic).
+      recording_rate: 5.0
 
     voxelizer:
       # single_threaded, multi_threaded or wgpu (GPU compute).

@@ -35,7 +35,9 @@ namespace r3v_ros {
 // voxel stream (see docs/voxel-stream.md), which renderer nodes follow. A
 // second stream carries the downsampled map, worked out only while someone
 // follows it, and a third one the same map throttled: while the throttle is
-// on, the blocks changed meanwhile go out together at its rate.
+// on, the blocks changed meanwhile go out together at its rate. A fourth one
+// carries the voxel map again, always zstd and at a fixed rate, for the
+// recorder; it is off when its topic is empty.
 //
 // Needs a multi-threaded executor: point clouds wait for TF, which arrives
 // on another callback group.
@@ -135,6 +137,9 @@ private:
   bool hasSubscribers(const Stream& stream) const;
   // Whether the throttled stream may send its pending blocks now.
   bool throttledBlocksDue() const;
+  // Whether `stream` sent its last message with blocks at least a period of
+  // `rate` messages a second ago, less half a tick.
+  bool rateElapsed(const Stream& stream, double rate) const;
   // Whether the throttle holds blocks back longer than heartbeat_period_, so
   // heartbeats have to go out while they wait.
   bool throttleOutlastsHeartbeat() const;
@@ -167,6 +172,8 @@ private:
   std::string stream_topic_;
   std::string downsampled_topic_;
   std::string throttled_topic_;
+  std::string recording_topic_;  // empty: no recording stream
+  double recording_rate_;  // messages with blocks per second at most
   size_t stream_depth_;
   double stream_rate_;
   double heartbeat_period_;
@@ -188,6 +195,7 @@ private:
   Stream full_{ "voxel map" };
   Stream downsampled_{ "downsampled voxel map" };
   Stream throttled_{ "throttled downsampled voxel map" };
+  Stream recording_{ "recording voxel map" };  // pub is NULL while the stream is off
 
   // Changes from the control topics, waiting for the next tick. Settings are
   // changed field by field, so that changes arriving together all apply.
@@ -211,6 +219,7 @@ private:
     std::vector<msg::FullSyncRequest> sync_requests;
     std::vector<msg::FullSyncRequest> downsampled_sync_requests;
     std::vector<msg::FullSyncRequest> throttled_sync_requests;
+    std::vector<msg::FullSyncRequest> recording_sync_requests;
   };
   std::mutex controls_mutex_;
   Controls controls_;

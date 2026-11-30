@@ -74,6 +74,13 @@ VoxelizerNode::VoxelizerNode(const rclcpp::NodeOptions& options)
   RCLCPP_INFO(
     get_logger(), "Throttled downsampled voxel map on '%s': throttle %s, %g Hz",
     throttled_.pub->get_topic_name(), throttle_.enabled ? "on" : "off", throttle_.rate);
+  if (recording_.pub) {
+    RCLCPP_INFO(
+      get_logger(), "Recording voxel map on '%s' (zstd level %d): at most %g Hz",
+      recording_.pub->get_topic_name(), recording_.compression_level, recording_rate_);
+  } else {
+    RCLCPP_INFO(get_logger(), "No recording stream: voxel_stream.recording_topic is empty");
+  }
 }
 
 void VoxelizerNode::declareParameters() {
@@ -89,6 +96,11 @@ void VoxelizerNode::declareParameters() {
     "voxel_stream.downsampled_topic", "/r3v/voxels_downsampled");
   throttled_topic_ = declare_parameter<std::string>(
     "voxel_stream.throttled_topic", "/r3v/voxels_downsampled_throttled");
+  recording_topic_ =
+    declare_parameter<std::string>("voxel_stream.recording_topic", "/r3v/voxels_recording");
+  const int64_t recording_level =
+    declare_parameter<int64_t>("voxel_stream.recording_compression_level", 3);
+  recording_rate_ = declare_parameter<double>("voxel_stream.recording_rate", 5.0);
   const int64_t depth = declare_parameter<int64_t>("voxel_stream.depth", 100);
   stream_rate_ = declare_parameter<double>("voxel_stream.rate", 15.0);
   const std::string compression =
@@ -110,6 +122,13 @@ void VoxelizerNode::declareParameters() {
     throttled_topic_ != stream_topic_ && throttled_topic_ != downsampled_topic_,
     "voxel_stream.throttled_topic must differ from voxel_stream.topic and "
     "voxel_stream.downsampled_topic");
+  // An empty topic turns the recording stream off.
+  require(
+    recording_topic_.empty() || (recording_topic_ != stream_topic_ &&
+    recording_topic_ != downsampled_topic_ && recording_topic_ != throttled_topic_),
+    "voxel_stream.recording_topic must differ from the other stream topics");
+  require(
+    validPositiveFloat(recording_rate_), "voxel_stream.recording_rate must be positive");
   require(depth >= 1 && depth <= 100000, "voxel_stream.depth must be between 1 and 100000");
   require(stream_rate_ > 0.0, "voxel_stream.rate must be positive");
   const std::optional<uint8_t> full_compression = parseCompression(compression);
@@ -127,6 +146,9 @@ void VoxelizerNode::declareParameters() {
   require(
     valid_level(downsampled_level),
     "voxel_stream.downsampled_compression_level is out of the range zstd takes");
+  require(
+    valid_level(recording_level),
+    "voxel_stream.recording_compression_level is out of the range zstd takes");
   require(heartbeat_period_ > 0.0, "voxel_stream.heartbeat_period must be positive");
   stream_depth_ = static_cast<size_t>(depth);
   full_.compression = *full_compression;
@@ -136,6 +158,9 @@ void VoxelizerNode::declareParameters() {
   // The throttled stream carries the downsampled map, compressed alike.
   throttled_.compression = downsampled_.compression;
   throttled_.compression_level = downsampled_.compression_level;
+  // The recording stream is zstd whatever the others are.
+  recording_.compression = VoxelMapUpdate::COMPRESSION_ZSTD;
+  recording_.compression_level = static_cast<int>(recording_level);
 
   settings_.resolution = declare_parameter<double>("voxelizer.resolution", 0.1);
   require(
@@ -302,6 +327,11 @@ void VoxelizerNode::createInterfaces() {
   createStream(
     throttled_, throttled_topic_, "~/throttled/request_full_sync",
     &Controls::throttled_sync_requests, control_options);
+  if (!recording_topic_.empty()) {
+    createStream(
+      recording_, recording_topic_, "~/recording/request_full_sync",
+      &Controls::recording_sync_requests, control_options);
+  }
   tick_timer_ = create_wall_timer(
     std::chrono::duration<double>(1.0 / stream_rate_), [this]() { onTick(); }, voxel_group_);
 }
@@ -500,7 +530,11 @@ void VoxelizerNode::onCloud(size_t index, const sensor_msgs::msg::PointCloud2& c
   // Blocks carry their whole occupancy mask, so the last one wins.
   for (size_t i = 0; i < update->len; ++i) {
     const rv::PointI& block = update->data[i];
-    full_.pending[VoxelKey{ block.x, block.y, block.z }] = block.i;
+    const VoxelKey key{ block.x, block.y, block.z };
+    full_.pending[key] = block.i;
+    if (recording_.pub) {
+      recording_.pending[key] = block.i;
+    }
   }
 }
 
@@ -524,6 +558,11 @@ void VoxelizerNode::onTick() {
   publishNext(
     throttled_, downsampledResolution(), rv::get_all_downsampled, throttledBlocksDue(),
     throttleOutlastsHeartbeat());
+  if (recording_.pub) {
+    publishNext(
+      recording_, settings_.resolution, rv::get_all_points_compressed,
+      rateElapsed(recording_, recording_rate_), 1.0 / recording_rate_ > heartbeat_period_);
+  }
 }
 
 void VoxelizerNode::applyControls() {
@@ -567,6 +606,7 @@ void VoxelizerNode::applyControls() {
   answerSyncRequests(full_, controls.sync_requests);
   answerSyncRequests(downsampled_, controls.downsampled_sync_requests);
   answerSyncRequests(throttled_, controls.throttled_sync_requests);
+  answerSyncRequests(recording_, controls.recording_sync_requests);
 }
 
 void VoxelizerNode::answerSyncRequests(
@@ -586,7 +626,7 @@ void VoxelizerNode::answerSyncRequests(
 }
 
 void VoxelizerNode::restartStreams() {
-  for (Stream* stream : { &full_, &downsampled_, &throttled_ }) {
+  for (Stream* stream : { &full_, &downsampled_, &throttled_, &recording_ }) {
     stream->pending.clear();
     stream->full_pending = true;
   }
@@ -776,13 +816,14 @@ bool VoxelizerNode::hasSubscribers(const Stream& stream) const {
 }
 
 bool VoxelizerNode::throttledBlocksDue() const {
-  if (!throttle_.enabled) {
-    return true;
-  }
+  return !throttle_.enabled || rateElapsed(throttled_, throttle_.rate);
+}
+
+bool VoxelizerNode::rateElapsed(const Stream& stream, double rate) const {
   // Ticks come every 1 / voxel_stream.rate; half a tick of slack keeps a rate
   // that divides it from slipping to the tick after.
-  const double period = 1.0 / throttle_.rate - 0.5 / stream_rate_;
-  return Clock::now() - throttled_.last_blocks >= std::chrono::duration<double>(period);
+  const double period = 1.0 / rate - 0.5 / stream_rate_;
+  return Clock::now() - stream.last_blocks >= std::chrono::duration<double>(period);
 }
 
 bool VoxelizerNode::throttleOutlastsHeartbeat() const {

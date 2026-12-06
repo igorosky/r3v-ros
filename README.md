@@ -180,3 +180,7 @@ coverage are in [docs/development.md](docs/development.md).
 | [r3v-renderer](https://github.com/igorosky/r3v-renderer) | Headless renderer for the voxel map and robot models |
 | **r3v-ros** | ROS 2 nodes that put both together and publish images (this repository) |
 | [r3v-web](https://github.com/igorosky/r3v-web) | Browser viewer for the rendered stream |
+
+## License
+
+MIT, see [LICENSE](LICENSE).

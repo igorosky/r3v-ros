@@ -11,7 +11,7 @@
     the voxel stream (r3v_interfaces/msg/VoxelMapUpdate).
   </description>
   <maintainer email="igor.zaworski2@gmail.com">igorosky</maintainer>
-  <license>TODO</license>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

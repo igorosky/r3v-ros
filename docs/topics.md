@@ -20,7 +20,7 @@ with their default in parentheses, or fixed names relative to the node (`~/`).
 |---|---|---|
 | `tf_topic` (`/tf`), `tf_static_topic` (`/tf_static`) | `tf2_msgs/TFMessage` | in |
 | `point_clouds.<name>.topic` | `sensor_msgs/PointCloud2` | in |
-| `~/request_full_sync`, `~/downsampled/request_full_sync`, `~/throttled/request_full_sync` | `r3v_interfaces/FullSyncRequest` | in |
+| `~/request_full_sync`, `~/downsampled/request_full_sync`, `~/throttled/request_full_sync`, `~/recording/request_full_sync` | `r3v_interfaces/FullSyncRequest` | in |
 | `~/clear_voxels` | `std_msgs/Empty` | in |
 | `~/set_resolution` | `std_msgs/Float64` | in |
 | `~/set_destroy_threshold`, `set_construct_threshold`, `set_max_value` | `std_msgs/UInt32` | in |
@@ -33,6 +33,18 @@ with their default in parentheses, or fixed names relative to the node (`~/`).
 | `voxel_stream.topic` (`/r3v/voxels`) | `r3v_interfaces/VoxelMapUpdate` (reliable) | out |
 | `voxel_stream.downsampled_topic` (`/r3v/voxels_downsampled`) | `r3v_interfaces/VoxelMapUpdate` (reliable) | out |
 | `voxel_stream.throttled_topic` (`/r3v/voxels_downsampled_throttled`) | `r3v_interfaces/VoxelMapUpdate` (reliable) | out |
+| `voxel_stream.recording_topic` (`/r3v/voxels_recording`, empty turns it off) | `r3v_interfaces/VoxelMapUpdate` (reliable) | out |
+
+The recording stream (`voxel_stream.recording_topic`) has these parameters, all
+in the `voxel_stream` group of `r3v_voxelizer` in
+[config/r3v.yaml](../r3v_ros/config/r3v.yaml). They are fixed at start: there
+is no `set_*` topic for them. See [Recording stream](voxel-stream.md#recording-stream).
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `voxel_stream.recording_topic` | `/r3v/voxels_recording` | Topic of the stream, the full resolution map for the recorder. Empty turns it off, otherwise it differs from the other stream topics |
+| `voxel_stream.recording_compression_level` | `3` | zstd level of the stream, which is always zstd |
+| `voxel_stream.recording_rate` | `5.0` | Messages with blocks per second at most, positive. Blocks changed meanwhile go out together, FULL messages and heartbeats are not held back |
 
 ## r3v_renderer
 

@@ -56,7 +56,8 @@ The repository holds two ROS packages:
   second stream carries a downsampled, coarser copy of the map (worked out
   only while someone follows it), and a third one the same copy throttled for
   clients on a slow link (one shared runtime setting holds its blocks back to
-  a lower rate).
+  a lower rate). A fourth one carries the full resolution map, always zstd and
+  rate capped, for the rover's recorder.
 - **`r3v_renderer`** (executable `r3v_renderer_node`, component
   `r3v_ros::RendererNode`) follows the voxel stream and renders the map with
   the robot using [r3v-renderer](https://github.com/igorosky/r3v-renderer),
@@ -142,6 +143,7 @@ file works for every way of running them.
 | `/r3v/voxels` | `r3v_interfaces/VoxelMapUpdate` | voxelizer to renderer | stream |
 | `/r3v/voxels_downsampled` | `r3v_interfaces/VoxelMapUpdate` | voxelizer to renderer | stream |
 | `/r3v/voxels_downsampled_throttled` | `r3v_interfaces/VoxelMapUpdate` | voxelizer to remote clients | stream |
+| `/r3v/voxels_recording` | `r3v_interfaces/VoxelMapUpdate` | voxelizer to the recorder | stream |
 | `~/camera_pose` | `geometry_msgs/PoseStamped` | renderer | in |
 | `~/grids/set` | `r3v_interfaces/GridArray` | renderer | in |
 | `/r3v/image` (+ transports) | `sensor_msgs/Image` | renderer | out |
@@ -155,7 +157,7 @@ in [docs/topics.md](docs/topics.md).
 | Document | What is inside |
 |---|---|
 | [docs/topics.md](docs/topics.md) | All topics, views, runtime control, camera, enabling and disabling the renderer |
-| [docs/voxel-stream.md](docs/voxel-stream.md) | How the voxel streams (full, downsampled and throttled) and their synchronization work |
+| [docs/voxel-stream.md](docs/voxel-stream.md) | How the voxel streams (full, downsampled, throttled and recording) and their synchronization work |
 | [docs/docker.md](docs/docker.md) | Docker image, compose, GPU access, robot meshes |
 | [docs/development.md](docs/development.md) | Building without Docker, linters, tests, CI |
 | [docs/notes.md](docs/notes.md) | Behavior details and migrating from `r3v_node` |

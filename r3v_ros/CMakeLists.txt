@@ -150,6 +150,11 @@ if(BUILD_TESTING)
   target_compile_options(test_throttled_stream PRIVATE ${R3V_ROS_COMPILE_OPTIONS})
   ament_target_dependencies(test_throttled_stream r3v_interfaces rclcpp sensor_msgs std_msgs)
   target_link_libraries(test_throttled_stream r3v_voxelizer_component)
+  # The recording stream of the voxelizer node, fed with point clouds.
+  ament_add_gtest(test_recording_stream test/test_recording_stream.cpp TIMEOUT 120)
+  target_compile_options(test_recording_stream PRIVATE ${R3V_ROS_COMPILE_OPTIONS})
+  ament_target_dependencies(test_recording_stream r3v_interfaces rclcpp sensor_msgs std_msgs)
+  target_link_libraries(test_recording_stream r3v_voxelizer_component)
   # The renderer node's grids; its node renders nothing, no GPU.
   ament_add_gtest(test_grids test/test_grids.cpp TIMEOUT 60)
   target_compile_options(test_grids PRIVATE ${R3V_ROS_COMPILE_OPTIONS})
